@@ -1,0 +1,46 @@
+Act as a Senior WordPress & WooCommerce Plugin Architect. Build the complete, production-ready Backend, Database layer, and REST API for a commercial, public WordPress plugin named "AKA Modern WooPanel" (Text Domain: `aka-woopanel`).
+
+### 1. Core Architectural & Compatibility Rules
+- **PHP & WordPress Standards:** Write clean, modular, Object-Oriented PHP (compatible with PHP 8.1+ and WordPress 6.5+). Use a structured folder hierarchy (`/includes`, `/includes/api`, `/includes/database`, `/includes/services`, `/assets`).
+- **Zero Core Interference & HPOS Compatibility:** 
+  - Explicitly declare compatibility with WooCommerce High-Performance Order Storage (HPOS) using `Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', ...)`.
+  - Never manipulate WooCommerce database tables directly with raw SQL for products or orders. Always use official WooCommerce CRUD classes (`WC_Product_Simple`, `WC_Product_Variable`, `WC_Product_Variation`, `WC_Product_Grouped`, `WC_Product_External`, `wc_get_orders`, `wc_get_product`) so all hooks, payment gateways, Elementor templates, and third-party plugins continue working normally.
+  - Keep standard WordPress and WooCommerce admin menus accessible as a fallback.
+- **Security:** Enforce `permission_callback` checking `current_user_can('manage_woocommerce')` and `X-WP-Nonce` verification on every REST endpoint. Sanitize all inputs and escape all outputs.
+
+### 2. Custom Meta & Lightweight Database Table
+- Store custom product cost price in post/product meta key `_aka_cost_price` (supports both parent products and individual variations).
+- Create a lightweight custom table `{prefix}aka_audit_logs` on plugin activation (`dbDelta`) to record price and stock changes (`id`, `product_id`, `user_id`, `action_type`, `old_value`, `new_value`, `created_at`). Hook into `woocommerce_update_product` and `woocommerce_variation_set_stock` so changes made even outside our panel are logged.
+
+### 3. Complete REST API Specification (Namespace: `aka-panel/v1`)
+Build well-structured REST controllers covering 100% of WooCommerce management needs:
+
+1. **Analytics & Reports (`GET /analytics/overview`):**
+   - Accept `start_date`, `end_date` (ISO dates converted from Jalali/Gregorian on frontend), and `period`.
+   - Return: Gross sales, net sales, **calculated net profit** (based on `_aka_cost_price` vs sold item price), total orders count, failed/cancelled orders rate, daily sales chart array, top 5 selling products, low-stock items, and **dead-stock products** (products with stock > 0 and 0 sales in the last 45 days).
+
+2. **Full Product Management (`/products`):**
+   - `GET /products`: Paginated list with search, category filter, stock status filter, product type filter, and calculated profit margin per item.
+   - `GET /products/{id}`: Full product data including all WooCommerce fields (name, slug, status, type, regular_price, sale_price, sale_dates, `_aka_cost_price`, sku, manage_stock, stock_quantity, backorders, weight, dimensions, shipping_class, categories, tags, gallery_ids, attributes, variations array, upsell_ids, cross_sell_ids, virtual, downloadable, purchase_note).
+   - `POST /products` & `PUT /products/{id}`: Create or update any product type (Simple, Variable, Grouped, External). Include an automatic variation generator endpoint (`POST /products/{id}/generate-variations`) that takes selected attributes and creates all combinations cleanly.
+   - `PATCH /products/quick-update`: Inline bulk/quick edit for `regular_price`, `sale_price`, `_aka_cost_price`, `stock_quantity`, and `status` across single or multiple product IDs, plus percentage/fixed-amount bulk price adjustment by category.
+   - `POST /products/{id}/duplicate`: Deep clone a product including all attributes, variations, gallery, and `_aka_cost_price`.
+   - `DELETE /products/{id}`: Move to trash or permanently delete.
+
+3. **Order Management & Fulfillment (`/orders`):**
+   - `GET /orders`: Paginated orders with status tabs (`processing`, `on-hold`, `pending`, `completed`, `cancelled`, `refunded`), search by order ID/customer name/phone, and **Customer CRM Badge data** (total completed orders count and total cancelled/refunded orders count for that customer's phone/email/user_id).
+   - `GET /orders/{id}`: Full order details, line items, billing/shipping addresses, payment method, and order notes.
+   - `PATCH /orders/{id}/status`: Fast 1-click status transition + optional tracking code (`_aka_tracking_code`) attachment that triggers an action hook `aka_woopanel_tracking_added` for SMS plugins.
+   - `GET /orders/{id}/print-data`: Structured JSON payload for rendering a printable Persian invoice and postal shipping label.
+
+4. **Taxonomy, Logs & Essential Settings (`/taxonomies`, `/logs`, `/settings`):**
+   - CRUD endpoints for product categories, tags, and global attributes (`pa_*`).
+   - `GET /logs`: Paginated audit log of price and stock edits with user display names.
+   - `GET /settings` & `POST /settings`: Manage essential store settings (stock threshold alert, enabled payment gateways toggle, shipping methods toggle, store sender address/postal code for shipping labels).
+
+### 4. Admin Page Registration & Asset Isolation
+- Register a top-level admin menu (`مدیریت فروشگاه` with a clean dashicon) positioned right above WooCommerce.
+- On this specific admin screen (`toplevel_page_aka-woopanel`), dequeue conflicting third-party admin styles/notices and render a clean full-screen mount container (`<div id="aka-woopanel-app"></div>`) while passing `wp_localize_script` with `restUrl`, `nonce`, `currencySymbol`, `wpAdminUrl`, and Jalali calendar helpers.
+
+### Output Instructions
+Provide the complete directory tree first, then write the complete, working PHP code for every single file in the plugin without skipping methods, leaving `// TODO` comments, or truncating code.

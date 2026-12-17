@@ -1,0 +1,375 @@
+Act as a Principal UI/UX Engineer and Senior Frontend Architect. Build the complete, commercial-grade, SaaS-style Frontend SPA for the WordPress plugin **"AKA Modern WooPanel"** (`aka-woopanel`).
+
+The backend PHP & REST API (`aka-panel/v1`) is already built. Your job is to build the entire frontend UI layer that mounts inside `<div id="aka-woopanel-app" class="aka-woopanel-mount" dir="rtl"></div>` and communicates strictly with the exact API Contract provided below.
+
+---
+
+### 1. Architecture, Bootstrap & Zero-Conflict Standards
+- **Zero-Build Modular Architecture:** Do NOT require Webpack, Vite, or Node.js compilation. Write clean, modular ES6 Vanilla JavaScript using native ES modules (`type="module"`) split into logical files:
+  - `/assets/css/panel.css` (custom scrollbars, dedicated `@media print` styles for Iranian invoice + postal label, skeleton shimmer animations, CSS variables)
+  - `/assets/js/core/api.js` (centralized `fetch` wrapper reading `window.akaWooPanelConfig.restUrl` & `nonce`, sending `X-WP-Nonce` and `credentials: "same-origin"`, reading `X-WP-Total`, `X-WP-TotalPages`, and `X-AKA-Cache` headers, unwrapping `{ success: true, data }`, catching WP error `{ code, message, data }`, and triggering Toast alerts)
+  - `/assets/js/core/store.js` (lightweight reactive state store for active route, dark/light theme mode, `window.akaWooPanelConfig`, cached `/settings`, and cached taxonomies)
+  - `/assets/js/core/jalali.js` (self-contained Gregorian <-> Jalali date converter & lightweight Jalali date-range picker leveraging `window.akaWooPanelConfig.jalali`)
+  - `/assets/js/core/utils.js` (Persian/English digit normalizer, currency formatter supporting `toman` / `rial` / `woocommerce` display modes, debounce, live profit & margin calculator)
+  - `/assets/js/components/ui.js` (Skeleton loaders, Toast notifications, Modal dialog, Slide-over Drawer, Confirmation popup, SVG/Canvas Barcode generator for postal labels)
+  - `/assets/js/views/dashboard.js`
+  - `/assets/js/views/products.js`
+  - `/assets/js/views/product-editor.js`
+  - `/assets/js/views/orders.js`
+  - `/assets/js/views/settings-logs.js`
+  - `/assets/js/app.js` (SPA hash/state router, full-screen navigation shell, theme toggle, bootstrap listener handling both `window.akaWooPanelConfig` if already defined and `window.addEventListener('akaWooPanelReady', ...)` so there is never a race condition)
+- **Strict CSS Isolation:** Configure Tailwind CSS (via CDN/local script config scoped to `#aka-woopanel-app`) with prefix `akap-` (e.g., `akap-flex`, `akap-bg-white`) and `important: '#aka-woopanel-app'` so zero styles leak into WordPress admin and zero WordPress styles break our UI.
+- **Asset Loader Snippet:** At the very start of your output, provide the exact `wp_enqueue_scripts` PHP snippet for screen `toplevel_page_aka-woopanel` (adding `type="module"` to `app.js` via `script_loader_tag` and calling `wp_enqueue_media()`) so we can drop these files straight into the plugin.
+
+---
+
+### 2. Visual Design System (RTL, Persian, Shopify/Digikala Seller UX)
+- **Direction & Typography:** Full RTL (`dir="rtl"`), Persian UI labels, Vazirmatn font family, Persian numerals (`۱۵,۹۰۰,۰۰۰ تومان`), crisp `#F8FAFC` light background with pure white cards (`#FFFFFF`), subtle borders (`#E2E8F0`), emerald/indigo primary accents, and a working **Light / Dark Mode toggle** (`akap-dark`).
+- **Full-Screen App Shell:**
+  - Visually cover/hide surrounding WordPress admin chrome (`#wpadminbar`, `#adminmenumain`, `#wpfooter`) while inside `toplevel_page_aka-woopanel`.
+  - Clean Persian navigation sidebar/topbar with tabs: **داشبورد و گزارش سود** (Dashboard), **محصولات** (Products), **سفارش‌ها** (Orders), **دسته‌بندی و ویژگی‌ها** (Taxonomies), **تاریخچه تغییرات** (Audit Logs), and **تنظیمات ضروری** (Settings).
+  - Quick fallback links in header/footer: prominent **"بازگشت به پیشخوان وردپرس"** (`wpAdminUrl`) plus subtle secondary links to classic WooCommerce Products (`wcProductsUrl`) and Orders (`wcOrdersUrl`).
+- **Micro-Interactions:** Skeleton loading states while fetching API data, smooth Slide-over Drawers for order details/quick edits, Toast alerts for save/error states, and full mobile responsiveness so store owners can manage orders from their phones.
+
+---
+
+### 3. Detailed Views & Feature Specifications
+
+#### A. Dashboard & Profit Analytics (`dashboard.js`)
+- **Jalali Date Range Filter:** Quick presets matching API `period` (`today` امروز, `7d` ۷ روز گذشته, `30d` ۳۰ روز گذشته, `90d` ۹۰ روز گذشته, `custom` بازه دلخواه شمسی with Jalali date inputs) + a **"به‌روزرسانی آنی (Fresh)"** button passing `?fresh=true` and showing cache status (`X-AKA-Cache` / `cache.hit`).
+- **KPI Cards (from `summary`):** فروش ناخالص (`gross_sales`)، فروش خالص (`net_sales`)، **سود خالص واقعی (`calculated_net_profit` + `profit_margin_percent`)**، تعداد سفارش‌ها (`total_orders_count` / `paid_orders_count`)، میانگین سبد خرید (`average_order_value`)، و نرخ لغو/مرجوعی (`failed_cancelled_rate`).
+- **Interactive Sales & Profit Chart (from `daily_sales_chart`):** Clean responsive SVG/Canvas dual-series chart showing `jalali_date` on X-axis and `net_sales` vs. `net_profit` (plus tooltip with `gross_sales` and `orders_count`).
+- **Actionable Widgets:**
+  - پرفروش‌ترین محصولات (`top_selling_products`: `name`, `sku`, `qty_sold`, `revenue`, `net_profit`, `stock_quantity`)
+  - هشدار اتمام موجودی (`low_stock_items`: `name`, `sku`, `stock_quantity` vs `threshold`, with quick inline restock action via `PATCH /products/quick-update`)
+  - **رادار کالاهای راکد (`dead_stock_products`):** Products with `days_without_sales` and **سرمایه راکد (`locked_capital`)** so the owner sees how much money is frozen in unsold inventory.
+
+#### B. Products List & Bulk Tools (`products.js`)
+- **Filter & Search Bar:** Live debounced `search`, `category` dropdown, `stock_status` (`instock`, `outofstock`, `onbackorder`), `type` (`simple`, `variable`, `grouped`, `external`), `status` (`publish`, `draft`, `pending`, `private`), and sorting (`orderby`, `order`).
+- **Smart Data Table:** Thumbnail (`image_url`), Title/SKU, Regular Price (`regular_price`), Sale Price (`sale_price`), Cost Price (`_aka_cost_price`), Calculated Net Profit (`profit_amount` و `profit_margin_percent`), Stock quantity (`stock_quantity`), Status toggle (`publish` / `draft`).
+- **Loss Warning Badge:** Automatically highlight rows in red/amber if `profit_amount < 0` or effective selling price is lower than `_aka_cost_price` (هشدار فروش زیر قیمت خرید!).
+- **Inline Quick Edit & Bulk Tools (`PATCH /products/quick-update`):**
+  - Edit `regular_price`, `sale_price`, `_aka_cost_price`, `stock_quantity`, and `status` directly inside table rows with instant save.
+  - Multi-select checkboxes for bulk updating `product_ids`.
+  - 1-click **Deep Clone (`POST /products/{id}/duplicate`)** button and Trash/Delete (`DELETE /products/{id}`).
+  - **Bulk Category Price Adjuster Modal (`bulk_category_adjustment`):** Select `category_id`, `operation` (`increase_percent`, `decrease_percent`, `increase_fixed`, `decrease_fixed`), `target_field` (`regular_price`, `sale_price`, `_aka_cost_price`), `amount`, and `round_to` (e.g., رند کردن به ۵۰,۰۰۰ تومان).
+
+#### C. Single-Page 2-Column Product Editor (`product-editor.js`)
+Replace WooCommerce's multi-tab box with a unified, modern 2-column layout (`POST /products` & `PUT /products/{id}`):
+- **Main Column (70%):**
+  - Title (`name`), Slug (`slug`), Description (`description`) & Short Description (`short_description`).
+  - **WordPress Media Integration (`wp.media`):** Visual uploader/selector for Featured Image (`image_id`) and Product Gallery (`gallery_ids`) using native `wp.media` frame.
+  - **Pricing & Live Profit Box:** `regular_price`, `sale_price`, Jalali `sale_dates` (`from`, `to` converted to ISO `YYYY-MM-DD`), `_aka_cost_price`, and a **live-updating Profit & Margin readout**.
+  - **Variable Product Matrix (when `type === "variable"`):** Select global (`pa_*`) or custom attributes (`attributes`), click **"ساخت خودکار متغیرها"** (`POST /products/{id}/generate-variations` with optional `default_regular_price`, `default_cost_price`, `default_stock_quantity`), and edit each variation's `regular_price`, `sale_price`, `_aka_cost_price`, `sku`, `manage_stock`, `stock_quantity`, `stock_status`, and `status` in a clean matrix table with "اعمال به همه" (Apply to all) shortcuts.
+  - **Type-Specific & Linked Fields:** Conditional fields for `external` (`external_url`, `button_text`), `grouped` (`grouped_products`), `virtual`, `downloadable` (`downloads` repeater), `upsell_ids`, `cross_sell_ids`, and `purchase_note`.
+- **Sidebar Column (30%):**
+  - Sticky Action Card: **ذخیره محصول** (`Ctrl+S`), **ذخیره و ثبت محصول بعدی** (Save & Reset Form), `status` (`publish`, `draft`, `pending`, `private`), and `type` selector.
+  - Hierarchical `categories` checkboxes (with quick inline category creation via `POST /taxonomies/categories`) & `tags` multi-select.
+  - Inventory (`sku`, `manage_stock`, `stock_quantity`, `stock_status`, `backorders`) & Shipping (`weight`, `dimensions` `length`/`width`/`height`, `shipping_class_id`).
+  - **Live Preview Card:** Real-time preview of how the product card looks on Mobile + Google Search SEO snippet preview.
+
+#### D. Orders Pipeline & Printable Invoice/Label (`orders.js`)
+- **Status Tabs with Counters (`status_counts`):** همه (`all`)، در حال انجام (`processing`)، در انتظار پرداخت (`pending`)، در انتظار بررسی (`on-hold`)، تکمیل‌شده (`completed`)، لغو شده (`cancelled`)، مسترد شده (`refunded`).
+- **Customer CRM Badges (`crm_badge`):** Display smart badges next to customer name:
+  - `loyalty_tier === "new"` -> `خرید اول`
+  - `loyalty_tier === "returning"` -> `مشتری وفادار (${completed_orders_count} خرید)`
+  - `loyalty_tier === "vip"` -> `مشتری VIP (${completed_orders_count} خرید)`
+  - `high_return_risk === true` -> Red warning badge `هشدار مرجوعی (${cancelled_refunded_count} لغو/مرجوعی)`
+- **Slide-Over Order Drawer (`GET /orders/{id}` & `PATCH /orders/{id}/status`):** Clicking an order opens a sleek drawer showing customer details, `billing`/`shipping` addresses, `transaction_id`, `shipping_method`, `line_items` (including `unit_cost` & `estimated_profit`), `order_notes` timeline, 1-click status switcher, **کد رهگیری پستی (`_aka_tracking_code`)** input, and optional `note` field.
+- **1-Click Print Invoice & Postal Label (`GET /orders/{id}/print-data`):** Clicking "چاپ فاکتور و برچسب پستی" fetches `/orders/{id}/print-data` and opens a dedicated `@media print` view rendering both:
+  1. Official Persian Customer Invoice (`invoice_no`, `dates.jalali_human`, `sender` with `economic_code`/`national_id`, `recipient`, `invoice.items` table, `is_paid` stamp, `grand_total`).
+  2. Standard Iranian Post Shipping Label (`sender` & `recipient` addresses + `postal_code`, `carrier`, `package_weight`, `cod_amount`, `items_count`, and crisp visual Code128/SVG barcode for `shipping_label.barcode_value`).
+
+#### E. Taxonomies, Audit Logs & Settings (`settings-logs.js`)
+- **Taxonomies Manager (`/taxonomies/categories`, `/taxonomies/tags`, `/taxonomies/attributes`):** Clean tabs to add/edit/delete Categories (with `wp.media` thumbnail selector for `thumbnail_id`), Tags, and Global Attributes (`pa_*`) along with their terms (`POST/DELETE /taxonomies/attributes/{id}/terms`).
+- **Price & Stock Audit Log (`GET /logs` & `POST /logs/prune`):** Filterable table (`action_type`, `start_date`, `end_date`) showing `product_name`, `product_sku`, `user_display_name`, `action_label`, `old_value` -> `new_value`, `jalali_date`, plus a **"پاک‌سازی لاگ‌های قدیمی"** button calling `POST /logs/prune`.
+- **Essential Store Settings (`GET /settings` & `POST /settings` & `POST /settings/flush-cache`):**
+  - General & Thresholds: `low_stock_threshold`, `dead_stock_days`, `audit_retention_days`, `analytics_cache_ttl`, `currency_display_mode` (`toman` | `rial` | `woocommerce`), `jalali_calendar_enabled`, `delete_data_on_uninstall`.
+  - Sender Info (`sender`): `store_name`, `province`, `city`, `address`, `postal_code`, `phone`, `economic_code`, `national_id`.
+  - Payment Gateways & Shipping Methods toggles (`payment_gateways`, `shipping_methods`).
+  - System Status Card showing `system.hpos_enabled`, `system.cache_version`, `system.next_log_prune_ts`, and a **"پاک‌سازی کش گزارش‌ها"** button calling `POST /settings/flush-cache`.
+
+---
+
+### 4. Exact Backend API Contract (Source of Truth)
+
+#### 1. Localized JS Config & Authentication
+- **Mount Element:** `<div id="aka-woopanel-app" class="aka-woopanel-mount" dir="rtl"></div>`
+- **Admin Screen ID:** `toplevel_page_aka-woopanel`
+- **Bootstrap Event:** `window` dispatches `CustomEvent('akaWooPanelReady', { detail: window.akaWooPanelConfig })`
+- **Global Config Object (`window.akaWooPanelConfig`):**
+```json
+{
+  "version": "1.0.0",
+  "restUrl": "https://example.com/wp-json/aka-panel/v1/",
+  "nonce": "<wp_rest_nonce>",
+  "currencyCode": "IRT",
+  "currencySymbol": "تومان",
+  "wpAdminUrl": "https://example.com/wp-admin/",
+  "wcOrdersUrl": "https://example.com/wp-admin/admin.php?page=wc-orders",
+  "wcProductsUrl": "https://example.com/wp-admin/edit.php?post_type=product",
+  "siteName": "Store Name",
+  "locale": "fa_IR",
+  "isRtl": true,
+  "settings": {
+    "lowStockThreshold": 5,
+    "currencyDisplayMode": "toman"
+  },
+  "jalali": {
+    "enabled": true,
+    "todayIso": "2026-12-15",
+    "todayJalali": "1405/09/24",
+    "todayHuman": "۲۴ آذر ۱۴۰۵",
+    "currentYear": 1405,
+    "currentMonth": 9,
+    "currentDay": 24,
+    "months": ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"],
+    "weekdays": ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه", "شنبه"],
+    "firstDayOfWeek": 6
+  }
+}
+```
+- **Required Request Headers & Credentials:**
+  - `X-WP-Nonce: window.akaWooPanelConfig.nonce`
+  - `Content-Type: application/json` (for POST / PUT / PATCH)
+  - `credentials: "same-origin"`
+- **Envelopes:**
+  - Success: `{ "success": true, "data": {} }`
+  - Error: `{ "code": "aka_error_code", "message": "پیام خطای خوانا به فارسی", "data": { "status": 400 } }` (Global codes: `403 aka_forbidden`, `403 aka_invalid_nonce`, `400 rest_invalid_param`, `400 rest_missing_callback_param`)
+
+#### 2. REST API Endpoints (`aka-panel/v1`)
+
+##### A. Analytics & Reports
+- `GET /analytics/overview`
+  - Query: `start_date` (`YYYY-MM-DD`), `end_date` (`YYYY-MM-DD`), `period` (`"today" | "7d" | "30d" | "90d" | "custom"`, default `"30d"`), `fresh` (`boolean`, default `false`).
+  - Response Header: `X-AKA-Cache: "HIT" | "MISS"`
+  - Response (200):
+```json
+{
+  "success": true,
+  "data": {
+    "range": { "period": "30d", "start_date": "2026-11-16", "end_date": "2026-12-15", "start_jalali": "1405/08/25", "end_jalali": "1405/09/24" },
+    "currency": { "code": "IRT", "symbol": "تومان" },
+    "summary": {
+      "gross_sales": 0.0,
+      "net_sales": 0.0,
+      "total_cost_of_goods": 0.0,
+      "calculated_net_profit": 0.0,
+      "profit_margin_percent": 0.0,
+      "total_orders_count": 0,
+      "paid_orders_count": 0,
+      "failed_cancelled_count": 0,
+      "failed_cancelled_rate": 0.0,
+      "average_order_value": 0.0
+    },
+    "daily_sales_chart": [
+      { "date": "2026-12-15", "jalali_date": "1405/09/24", "gross_sales": 0.0, "net_sales": 0.0, "net_profit": 0.0, "orders_count": 0 }
+    ],
+    "top_selling_products": [
+      { "product_id": 101, "name": "string", "sku": "string", "qty_sold": 5, "revenue": 0.0, "net_profit": 0.0, "stock_quantity": 4 }
+    ],
+    "low_stock_items": [
+      { "product_id": 101, "parent_id": 0, "name": "string", "sku": "string", "type": "simple", "stock_quantity": 3, "stock_status": "instock", "threshold": 5 }
+    ],
+    "dead_stock_products": [
+      { "product_id": 104, "name": "string", "sku": "string", "type": "simple", "stock_quantity": 14, "regular_price": 9400000.0, "_aka_cost_price": 7200000.0, "locked_capital": 100800000.0, "days_without_sales": 45 }
+    ],
+    "cache": { "hit": true, "version": 1, "ttl": 900 }
+  }
+}
+```
+
+##### B. Product Management
+- `GET /products`
+  - Query: `page` (default 1), `per_page` (1..100, default 20), `search`, `category` (term ID or slug), `stock_status` (`"" | "instock" | "outofstock" | "onbackorder"`), `type` (`"" | "simple" | "variable" | "grouped" | "external"`), `status` (`"" | "publish" | "draft" | "pending" | "private"`), `orderby` (`"date" | "title" | "ID" | "modified" | "price"`), `order` (`"ASC" | "DESC"`).
+  - Headers: `X-WP-Total`, `X-WP-TotalPages`
+  - Response (200):
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": 101,
+        "name": "string",
+        "slug": "string",
+        "status": "publish",
+        "type": "simple",
+        "sku": "string",
+        "regular_price": "16800000",
+        "sale_price": "15900000",
+        "price": "15900000",
+        "_aka_cost_price": "12400000",
+        "profit_amount": 3500000.0,
+        "profit_margin_percent": 22.01,
+        "manage_stock": true,
+        "stock_quantity": 4,
+        "stock_status": "instock",
+        "image_url": "https://...",
+        "categories": [{ "id": 12, "name": "string", "slug": "string" }],
+        "date_modified": "2026-12-14T11:20:00+00:00",
+        "jalali_modified": "1405/09/23 11:20"
+      }
+    ],
+    "total": 42,
+    "page": 1,
+    "per_page": 20,
+    "total_pages": 3
+  }
+}
+```
+- `GET /products/{id}`
+  - Response (200):
+```json
+{
+  "success": true,
+  "data": {
+    "id": 102,
+    "name": "string",
+    "slug": "string",
+    "status": "publish",
+    "type": "variable",
+    "sku": "string",
+    "regular_price": "7900000",
+    "sale_price": "",
+    "price": "7900000",
+    "_aka_cost_price": "5400000",
+    "profit_amount": 2500000.0,
+    "profit_margin_percent": 31.65,
+    "manage_stock": false,
+    "stock_quantity": null,
+    "stock_status": "instock",
+    "image_url": "https://...",
+    "categories": [{ "id": 15, "name": "string", "slug": "string" }],
+    "date_modified": "2026-12-13T16:40:00+00:00",
+    "jalali_modified": "1405/09/22 16:40",
+    "description": "html string",
+    "short_description": "html string",
+    "sale_dates": { "from": "2026-12-01", "to": "2026-12-30", "from_jalali": "1405/09/10", "to_jalali": "1405/10/09" },
+    "backorders": "no",
+    "weight": "0.62",
+    "dimensions": { "length": "33", "width": "21", "height": "12" },
+    "shipping_class_id": 2,
+    "shipping_class": "standard-post",
+    "tags": [{ "id": 32, "name": "string", "slug": "string" }],
+    "image_id": 410,
+    "gallery_ids": [411, 412],
+    "attributes": [
+      {
+        "id": 1,
+        "name": "pa_color",
+        "label": "رنگ",
+        "is_taxonomy": true,
+        "position": 0,
+        "visible": true,
+        "variation": true,
+        "options": [{ "id": 201, "name": "مشکی تیتانیوم", "slug": "black-titanium" }]
+      }
+    ],
+    "variations": [
+      {
+        "id": 1021,
+        "sku": "NKE-PEG41-BLK-42",
+        "status": "publish",
+        "attributes": { "pa_color": "black-titanium", "pa_size": "42" },
+        "regular_price": "7900000",
+        "sale_price": "",
+        "price": "7900000",
+        "_aka_cost_price": "5400000",
+        "profit_margin_percent": 31.65,
+        "manage_stock": true,
+        "stock_quantity": 11,
+        "stock_status": "instock",
+        "weight": "0.62",
+        "image_id": 411
+      }
+    ],
+    "grouped_products": [],
+    "external_url": "",
+    "button_text": "",
+    "upsell_ids": [101],
+    "cross_sell_ids": [103],
+    "virtual": false,
+    "downloadable": false,
+    "downloads": [{ "id": "uuid", "name": "file.pdf", "file": "https://..." }],
+    "download_limit": -1,
+    "download_expiry": -1,
+    "purchase_note": "string",
+    "date_created": "2026-10-22T08:00:00+00:00",
+    "jalali_created": "1405/07/30 08:00"
+  }
+}
+```
+  - (For custom non-taxonomy attributes `is_taxonomy: false`, `options` is `string[]`.)
+- `POST /products` & `PUT /products/{id}`
+  - Body: `name` (required on POST), `slug`, `status`, `type`, `description`, `short_description`, `regular_price`, `sale_price`, `sale_dates` (`{ from, to }`), `_aka_cost_price`, `sku`, `manage_stock`, `stock_quantity`, `stock_status`, `backorders`, `weight`, `dimensions` (`{ length, width, height }`), `shipping_class_id`, `shipping_class`, `categories` (`integer[]`), `tags` (`integer[]`), `image_id`, `gallery_ids` (`integer[]`), `upsell_ids`, `cross_sell_ids`, `virtual`, `downloadable`, `downloads`, `purchase_note`, `grouped_products`, `external_url`, `button_text`, `attributes`, `variations`.
+  - Response: 201 / 200 — exact `GET /products/{id}` object.
+- `POST /products/{id}/generate-variations`
+  - Body: `{ "attributes": [{ "name": "pa_color", "options": ["black-titanium"], "visible": true }], "limit": 100, "default_regular_price": "8200000", "default_cost_price": "5600000", "default_stock_quantity": 7 }`
+  - Response (201): `{ "success": true, "data": { "product_id": 102, "created_count": 4, "skipped_count": 2, "created_ids": [], "variations": [...] } }`
+- `PATCH /products/quick-update`
+  - Body: `{ "items": [{ "id": 101, "regular_price": "17000000", "sale_price": "15500000", "_aka_cost_price": "12400000", "stock_quantity": 12, "status": "publish" }], "product_ids": [103], "status": "publish", "regular_price": "...", "sale_price": "...", "_aka_cost_price": "...", "stock_quantity": 10, "bulk_category_adjustment": { "category_id": 18, "operation": "increase_percent" | "decrease_percent" | "increase_fixed" | "decrease_fixed", "amount": 5, "target_field": "regular_price" | "sale_price" | "_aka_cost_price", "round_to": 50000 } }`
+  - Response (200): `{ "success": true, "data": { "updated_count": 3, "updated_items": [...], "bulk_adjustment": { "category_id": 18, "category_name": "...", "operation": "...", "amount": 5, "target_field": "...", "affected_count": 2, "updated_products": [...] }, "errors": [] } }`
+- `POST /products/{id}/duplicate` -> Response (201): exact `GET /products/{id}` object.
+- `DELETE /products/{id}?force=false` -> Response (200): `{ "success": true, "data": { "deleted": true, "force": false, "product_id": 105, "name": "string" } }`
+
+##### C. Order Management & Fulfillment
+- `GET /orders`
+  - Query: `page` (default 1), `per_page` (1..100, default 20), `status` (`"all" | "processing" | "on-hold" | "pending" | "completed" | "cancelled" | "refunded"`), `search`.
+  - Headers: `X-WP-Total`, `X-WP-TotalPages`
+  - Response (200):
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": 8421,
+        "order_number": "8421",
+        "status": "processing",
+        "status_label": "در حال انجام",
+        "total": 22985000.0,
+        "currency": "IRT",
+        "items_count": 2,
+        "payment_method_title": "درگاه پرداخت امن زرین‌پال",
+        "_aka_tracking_code": "",
+        "customer": { "user_id": 42, "full_name": "مهدی رضایی‌پور", "phone": "09123456789", "email": "mahdi.rezaei@example.ir", "city": "تهران" },
+        "crm_badge": { "completed_orders_count": 2, "cancelled_refunded_count": 0, "total_spent": 26905000.0, "loyalty_tier": "returning", "high_return_risk": false },
+        "date_created": "2026-12-15T08:15:00+00:00",
+        "jalali_date": "1405/09/24 08:15"
+      }
+    ],
+    "total": 6,
+    "page": 1,
+    "per_page": 20,
+    "total_pages": 1,
+    "status_counts": { "processing": 1, "on-hold": 1, "pending": 0, "completed": 2, "cancelled": 1, "refunded": 1 }
+  }
+}
+```
+- `GET /orders/{id}` -> Same base fields + `billing`, `shipping`, `payment_method`, `transaction_id`, `shipping_method`, `subtotal`, `discount_total`, `shipping_total`, `tax_total`, `total_refunded`, `customer_note`, `line_items` (`item_id`, `product_id`, `variation_id`, `name`, `sku`, `quantity`, `unit_price`, `subtotal`, `total`, `tax`, `unit_cost`, `estimated_profit`), `order_notes` (`id`, `content`, `author`, `customer_note`, `date_created`, `jalali_date`).
+- `PATCH /orders/{id}/status`
+  - Body: `{ "status": "completed", "_aka_tracking_code": "67982001458932998877", "note": "..." }`
+  - Response (200): `{ "success": true, "data": { "order_id": 8421, "previous_status": "processing", "status": "completed", "status_label": "تکمیل شده", "_aka_tracking_code": "...", "tracking_hook_fired": true, "updated_at": "..." } }`
+- `GET /orders/{id}/print-data`
+  - Response (200): `{ "success": true, "data": { "order_id": 8421, "order_number": "8421", "invoice_no": "AKA-8421", "dates": { "iso": "...", "jalali": "...", "jalali_human": "۲۴ آذر ۱۴۰۵", "printed_at": "..." }, "currency": { "code": "IRT", "symbol": "تومان" }, "sender": { "store_name": "...", "province": "...", "city": "...", "address": "...", "postal_code": "...", "phone": "...", "economic_code": "...", "national_id": "..." }, "recipient": { "full_name": "...", "province": "...", "city": "...", "address": "...", "postal_code": "...", "phone": "...", "email": "..." }, "invoice": { "items": [{ "row": 1, "product_id": 101, "sku": "...", "name": "...", "quantity": 1, "unit_price": 0, "discount": 0, "tax": 0, "line_total": 0 }], "subtotal": 0, "discount_total": 0, "shipping_total": 0, "tax_total": 0, "grand_total": 0, "payment_method": "...", "is_paid": true, "customer_note": "..." }, "shipping_label": { "carrier": "...", "tracking_code": "...", "barcode_value": "...", "package_weight": 0.87, "weight_unit": "kg", "cod_amount": 0.0, "items_count": 2 } } }`
+
+##### D. Taxonomies
+- Categories: `GET /taxonomies/categories?search=`, `POST /taxonomies/categories` (`{ name, slug, parent, description, thumbnail_id }`), `PUT /taxonomies/categories/{id}`, `DELETE /taxonomies/categories/{id}`
+- Tags: `GET /taxonomies/tags?search=`, `POST /taxonomies/tags` (`{ name, slug, description }`), `PUT /taxonomies/tags/{id}`, `DELETE /taxonomies/tags/{id}`
+- Attributes: `GET /taxonomies/attributes`, `POST /taxonomies/attributes` (`{ name, slug, type, order_by, has_archives, terms }`), `PUT /taxonomies/attributes/{id}`, `DELETE /taxonomies/attributes/{id}`, `POST /taxonomies/attributes/{id}/terms` (`{ name, slug }`), `DELETE /taxonomies/attributes/{id}/terms/{term_id}`
+
+##### E. Audit Logs
+- `GET /logs` -> Query: `page`, `per_page`, `product_id`, `user_id`, `action_type` (`"regular_price" | "sale_price" | "cost_price" | "stock_quantity" | "stock_status"`), `start_date`, `end_date`. Returns `{ items: [{ id, product_id, product_name, product_sku, user_id, user_display_name, action_type, action_label, old_value, new_value, created_at, jalali_date }], total, page, per_page, total_pages }`.
+- `POST /logs/prune` -> Body: `{ "retention_days": 90 }` -> Returns `{ pruned_rows, retention_days }`.
+
+##### F. Store Settings & Cache
+- `GET /settings` & `POST /settings` -> Fields: `low_stock_threshold`, `dead_stock_days`, `audit_retention_days`, `analytics_cache_ttl`, `currency_display_mode` (`"toman" | "rial" | "woocommerce"`), `jalali_calendar_enabled`, `delete_data_on_uninstall`, `sender` (`{ store_name, province, city, address, postal_code, phone, economic_code, national_id }`), `payment_gateways` (`[{ id, title, method_title, enabled }]`), `shipping_methods` (`[{ instance_id, method_id, title, method_title, zone_id, zone_name, enabled }]`), `system` (`{ hpos_enabled, cache_version, next_log_prune_ts }`).
+- `POST /settings/flush-cache` -> Returns `{ flushed: true, deleted_keys: 4, cache_version: 2 }`.
+
+---
+
+### Output Instructions
+1. Show the complete frontend directory tree inside `/assets`.
+2. Provide the exact PHP snippet for `wp_enqueue_scripts` + `script_loader_tag` (adding `type="module"`) + `wp_enqueue_media()` on `toplevel_page_aka-woopanel`.
+3. Write the **complete, production-ready, untruncated code** for every single CSS and JS file. Do not use placeholders like `// TODO` or `// implement rest of view here`.

@@ -1,0 +1,547 @@
+/* ==========================================================================
+   AKA Modern WooPanel — Isolated SaaS UI Stylesheet & Print Engine
+   Scoped strictly inside #aka-woopanel-app (and WordPress fullscreen body class)
+   ========================================================================== */
+
+body.aka-woopanel-fullscreen-screen {
+  background: #f8fafc !important;
+  overflow-x: hidden;
+}
+
+body.aka-woopanel-fullscreen-screen #wpadminbar,
+body.aka-woopanel-fullscreen-screen #adminmenumain,
+body.aka-woopanel-fullscreen-screen #adminmenuback,
+body.aka-woopanel-fullscreen-screen #adminmenuwrap,
+body.aka-woopanel-fullscreen-screen #wpfooter,
+body.aka-woopanel-fullscreen-screen .update-nag,
+body.aka-woopanel-fullscreen-screen .notice {
+  display: none !important;
+}
+
+body.aka-woopanel-fullscreen-screen #wpcontent,
+body.aka-woopanel-fullscreen-screen #wpbody,
+body.aka-woopanel-fullscreen-screen #wpbody-content {
+  margin: 0 !important;
+  padding: 0 !important;
+  float: none !important;
+  width: 100% !important;
+}
+
+#aka-woopanel-app {
+  --akap-bg: #f8fafc;
+  --akap-surface: #ffffff;
+  --akap-surface-muted: #f1f5f9;
+  --akap-border: #e2e8f0;
+  --akap-text: #0f172a;
+  --akap-text-muted: #475569;
+  --akap-text-subtle: #64748b;
+  --akap-primary: #059669;
+  --akap-primary-hover: #047857;
+  --akap-accent: #4f46e5;
+  --akap-danger: #dc2626;
+  --akap-warning: #d97706;
+  --akap-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  font-family: "Vazirmatn", Tahoma, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--akap-bg);
+  color: var(--akap-text);
+  min-height: 100vh;
+  direction: rtl;
+  box-sizing: border-box;
+  line-height: 1.6;
+}
+
+#aka-woopanel-app *,
+#aka-woopanel-app *::before,
+#aka-woopanel-app *::after {
+  box-sizing: border-box;
+}
+
+#aka-woopanel-app.akap-dark {
+  --akap-bg: #0b1120;
+  --akap-surface: #111827;
+  --akap-surface-muted: #1e293b;
+  --akap-border: #1f2937;
+  --akap-text: #f8fafc;
+  --akap-text-muted: #cbd5e1;
+  --akap-text-subtle: #94a3b8;
+  --akap-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+#aka-woopanel-app .akap-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+#aka-woopanel-app .akap-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Base Surface Primitives & Offline Fallback Guarantees */
+#aka-woopanel-app .akap-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--akap-bg);
+  color: var(--akap-text);
+}
+
+#aka-woopanel-app .akap-sidebar {
+  width: 264px;
+  flex-shrink: 0;
+  background: var(--akap-surface);
+  border-left: 1px solid var(--akap-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 30;
+}
+
+#aka-woopanel-app .akap-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#aka-woopanel-app .akap-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 64px;
+  background: var(--akap-surface);
+  border-bottom: 1px solid var(--akap-border);
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+#aka-woopanel-app .akap-content {
+  padding: 24px;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+#aka-woopanel-app .akap-card {
+  background: var(--akap-surface);
+  border: 1px solid var(--akap-border);
+  border-radius: 12px;
+  box-shadow: var(--akap-shadow);
+}
+
+#aka-woopanel-app .akap-input,
+#aka-woopanel-app .akap-select,
+#aka-woopanel-app .akap-textarea {
+  width: 100%;
+  background: var(--akap-surface);
+  color: var(--akap-text);
+  border: 1px solid var(--akap-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#aka-woopanel-app .akap-input:focus,
+#aka-woopanel-app .akap-select:focus,
+#aka-woopanel-app .akap-textarea:focus {
+  outline: none;
+  border-color: var(--akap-primary);
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+}
+
+#aka-woopanel-app .akap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  white-space: nowrap;
+}
+
+#aka-woopanel-app .akap-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#aka-woopanel-app .akap-btn-primary {
+  background: var(--akap-primary);
+  color: #ffffff;
+}
+
+#aka-woopanel-app .akap-btn-primary:hover:not(:disabled) {
+  background: var(--akap-primary-hover);
+}
+
+#aka-woopanel-app .akap-btn-indigo {
+  background: var(--akap-accent);
+  color: #ffffff;
+}
+
+#aka-woopanel-app .akap-btn-indigo:hover:not(:disabled) {
+  background: #4338ca;
+}
+
+#aka-woopanel-app .akap-btn-ghost {
+  background: var(--akap-surface);
+  color: var(--akap-text);
+  border-color: var(--akap-border);
+}
+
+#aka-woopanel-app .akap-btn-ghost:hover:not(:disabled) {
+  background: var(--akap-surface-muted);
+}
+
+#aka-woopanel-app .akap-btn-danger {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+#aka-woopanel-app.akap-dark .akap-btn-danger {
+  background: rgba(220, 38, 38, 0.15);
+  color: #fca5a5;
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+/* Navigation Links */
+#aka-woopanel-app .akap-nav-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--akap-text-muted);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: right;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+#aka-woopanel-app .akap-nav-btn:hover {
+  background: var(--akap-surface-muted);
+  color: var(--akap-text);
+}
+
+#aka-woopanel-app .akap-nav-btn.is-active {
+  background: rgba(5, 150, 105, 0.1);
+  color: var(--akap-primary);
+  font-weight: 700;
+}
+
+#aka-woopanel-app.akap-dark .akap-nav-btn.is-active {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+
+/* Custom Scrollbars */
+#aka-woopanel-app ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+#aka-woopanel-app ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#aka-woopanel-app ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+#aka-woopanel-app.akap-dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+/* Skeleton Shimmer */
+@keyframes akapShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+#aka-woopanel-app .akap-skeleton {
+  background: linear-gradient(90deg, var(--akap-surface-muted) 25%, rgba(226, 232, 240, 0.45) 50%, var(--akap-surface-muted) 75%);
+  background-size: 200% 100%;
+  animation: akapShimmer 1.4s infinite linear;
+  border-radius: 6px;
+}
+
+#aka-woopanel-app.akap-dark .akap-skeleton {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+/* Modal & Slide-Over Drawer */
+#aka-woopanel-app .akap-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+  z-index: 9990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+#aka-woopanel-app .akap-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.48);
+  z-index: 9980;
+  display: flex;
+  justify-content: flex-end;
+}
+
+#aka-woopanel-app .akap-drawer-panel {
+  width: 100%;
+  max-width: 620px;
+  height: 100%;
+  background: var(--akap-surface);
+  color: var(--akap-text);
+  border-right: 1px solid var(--akap-border);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -8px 0 30px rgba(15, 23, 42, 0.16);
+}
+
+/* Loss Row Highlight */
+#aka-woopanel-app tr.akap-loss-row {
+  background: rgba(220, 38, 38, 0.06);
+}
+
+#aka-woopanel-app.akap-dark tr.akap-loss-row {
+  background: rgba(220, 38, 38, 0.14);
+}
+
+/* Responsive Grids & Mobile Card Views */
+#aka-woopanel-app .akap-desktop-only {
+  display: block;
+}
+
+#aka-woopanel-app .akap-mobile-cards {
+  display: none;
+}
+
+#aka-woopanel-app .akap-split-2col {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
+  gap: 18px;
+  align-items: start;
+}
+
+#aka-woopanel-app .akap-equal-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+#aka-woopanel-app .akap-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.15fr) minmax(280px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+#aka-woopanel-app .akap-badge-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+#aka-woopanel-app .akap-bottom-nav {
+  display: none;
+}
+
+#aka-woopanel-app .akap-action-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+#aka-woopanel-app .akap-action-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--akap-surface);
+  border: 1px solid var(--akap-border);
+  cursor: pointer;
+  text-align: right;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+#aka-woopanel-app .akap-action-tile:hover {
+  border-color: var(--akap-primary);
+  background: var(--akap-surface-muted);
+}
+
+#aka-woopanel-app .akap-touch-target {
+  min-height: 44px;
+}
+
+@media (max-width: 1023px) {
+  #aka-woopanel-app .akap-sidebar {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(100%);
+    transition: transform 0.2s ease;
+    box-shadow: -8px 0 24px rgba(15, 23, 42, 0.18);
+  }
+
+  #aka-woopanel-app .akap-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  #aka-woopanel-app .akap-topbar {
+    height: 54px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  #aka-woopanel-app .akap-content {
+    padding: 14px 12px 78px;
+  }
+
+  #aka-woopanel-app .akap-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 58px;
+    background: var(--akap-surface);
+    border-top: 1px solid var(--akap-border);
+    z-index: 24;
+    box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
+  }
+
+  #aka-woopanel-app .akap-bottom-nav-btn {
+    border: none;
+    background: transparent;
+    color: var(--akap-text-subtle);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    cursor: pointer;
+    position: relative;
+  }
+
+  #aka-woopanel-app .akap-bottom-nav-btn.is-active {
+    color: var(--akap-primary);
+    font-weight: 800;
+  }
+
+  #aka-woopanel-app .akap-editor-layout {
+    grid-template-columns: 1fr;
+  }
+
+  #aka-woopanel-app .akap-split-2col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  #aka-woopanel-app .akap-desktop-only {
+    display: none !important;
+  }
+
+  #aka-woopanel-app .akap-mobile-cards {
+    display: grid;
+    gap: 10px;
+  }
+
+  #aka-woopanel-app .akap-equal-2col {
+    grid-template-columns: 1fr;
+  }
+
+  #aka-woopanel-app .akap-hide-xs {
+    display: none !important;
+  }
+
+  #aka-woopanel-app .akap-mobile-only {
+    display: inline !important;
+  }
+
+  #aka-woopanel-app .akap-drawer-panel {
+    max-width: 100%;
+  }
+}
+
+/* Print Surface (Screen Preview & Actual @media print) */
+#aka-woopanel-app .akap-print-sheet {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  #aka-woopanel-app .akap-print-overlay,
+  #aka-woopanel-app .akap-print-overlay * {
+    visibility: visible !important;
+  }
+
+  #aka-woopanel-app .akap-print-overlay {
+    position: absolute !important;
+    inset: 0 !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  #aka-woopanel-app .akap-no-print,
+  #aka-woopanel-app .akap-bottom-nav {
+    display: none !important;
+  }
+
+  #aka-woopanel-app .akap-print-page-break {
+    page-break-before: always;
+    break-before: page;
+  }
+}

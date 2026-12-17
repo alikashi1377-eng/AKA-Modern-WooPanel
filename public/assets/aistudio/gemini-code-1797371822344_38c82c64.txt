@@ -1,0 +1,59 @@
+Act as a Senior WordPress & WooCommerce Plugin Architect. Upgrade our existing plugin **"AKA Modern WooPanel" (`aka-woopanel`)** to **Version 2.0**, keeping 100% backward compatibility with all existing V1 REST endpoints (`aka-panel/v1`), database tables, and HPOS architecture.
+
+Implement ALL 8 new modules below cleanly using modular OOP PHP classes inside `/includes`:
+
+---
+
+### Part A: Store Owner & Daily Operations Modules
+
+1. **Smart Campaigns & Profitable Coupons (`/coupons`):**
+   - `GET /coupons`: List WooCommerce coupons (`WC_Coupon`) with search/filter, usage count, total discount given, **total net revenue generated**, and **estimated net profit** after discount.
+   - `POST /coupons` & `PUT /coupons/{id}` & `DELETE /coupons/{id}`: Full CRUD supporting quick campaign presets (`first_order`, `free_shipping_min`, `influencer_code`, `category_flash`), discount type (`percent`, `fixed_cart`, `fixed_product`), amount, minimum spend, usage limits, product/category restrictions, and Jalali/ISO expiry date.
+
+2. **Abandoned Carts & Failed Order Recovery (`/abandoned-carts`):**
+   - Create lightweight table `{prefix}aka_abandoned_carts` (`id`, `session_key`, `user_id`, `customer_name`, `phone`, `email`, `cart_items_json`, `cart_total`, `status` [`abandoned` | `recovered` | `expired`], `reminder_sent_count`, `updated_at`).
+   - Hook into `woocommerce_add_to_cart`, `woocommerce_cart_updated`, and checkout/order creation (`woocommerce_checkout_order_processed`) to capture active carts (with phone/email when available) and automatically mark them `recovered` when an order completes.
+   - `GET /abandoned-carts`: Paginated list of abandoned carts + failed/pending orders with phone numbers, items summary, and total lost value.
+   - `POST /abandoned-carts/{id}/remind`: Increment reminder counter and fire `do_action('aka_woopanel_send_recovery_sms', $cart_data)` so Iranian SMS plugins can send a recovery message/coupon.
+
+3. **1-Click Return / Exchange Management — RMA (`POST /orders/{id}/rma`):**
+   - Accept `{ "type": "return" | "exchange", "reason": "size_mismatch" | "damaged" | "wrong_item" | "changed_mind" | "other", "notes": "...", "restock_items": true, "items": [{ "item_id": 1, "qty": 1 }] }`.
+   - Save `_aka_rma_data` order meta, add a clear Persian order note, optionally restore stock quantities via `wc_update_product_stock()`, update order status to `refunded` (for full returns) if requested, and include `rma_summary` (top returned products & reasons) in `GET /analytics/overview`.
+
+4. **Product Reviews & Pre-Sale Q&A Hub (`/reviews`):**
+   - `GET /reviews`: Paginated list of product reviews/questions (`get_comments(['post_type' => 'product'])`) with rating, product info, status (`approved`, `hold`, `spam`), and `_aka_is_pinned_qa` meta.
+   - `POST /reviews/{id}/reply`: Post an official store reply and optionally approve the comment.
+   - `PATCH /reviews/{id}/status`: Approve, unapprove, trash, or toggle `_aka_is_pinned_qa` (pinned Q&As automatically display in a clean "پرسش و پاسخ‌های منتخب خریداران" block on the single product page).
+
+5. **Persian-Safe CSV/Excel Import & Export (`/products/export-csv` & `/products/import-csv`):**
+   - `GET /products/export-csv`: Stream a UTF-8 with BOM (`\xEF\xBB\xBF`) CSV file so Persian characters open cleanly in Microsoft Excel, exporting `id`, `sku`, `name`, `type`, `status`, `regular_price`, `sale_price`, `_aka_cost_price`, `stock_quantity`.
+   - `POST /products/import-csv`: Accept uploaded CSV file (`multipart/form-data`), normalize Persian/Arabic digits to English, match products by `id` or `sku`, batch-update prices, `_aka_cost_price`, stock, and status, log changes into `{prefix}aka_audit_logs`, and return `{ updated_count, skipped_count, errors }`.
+
+---
+
+### Part B: Specialist, Security & Performance Modules
+
+6. **Client Safe Mode (`client_safe_mode`):**
+   - Add `client_safe_mode` configuration inside `/settings`:
+     - `enabled` (boolean, default `false`)
+     - `locked_sections` (array of strings, e.g., `["settings", "system_optimizer", "logs_prune", "bulk_price", "delete_products"]`)
+     - `allow_admin_bypass` (boolean, default `true` — users with `manage_options` bypass locks while `manage_woocommerce` shop managers are restricted)
+   - Enforce these locks both in REST API `permission_callback` (returning `403 aka_client_safe_mode_locked`) and expose `permissions` flags in `window.akaWooPanelConfig` & `GET /settings` so the UI hides/locks restricted actions for the client.
+
+7. **WooCommerce Database & Frontend Speed Optimizer (`/system/optimize` & Frontend Hooks):**
+   - Add speed toggles to `/settings`:
+     - `disable_wc_blocks_css` (boolean): Dequeue `wc-blocks-style` and `wc-blocks-vendors-style` on frontend.
+     - `optimize_non_wc_assets` (boolean): Dequeue heavy WooCommerce scripts/styles on non-shop/non-product/non-checkout pages while preserving `wc-cart-fragments` if an active cart exists.
+     - `disable_heavy_admin_widgets` (boolean): Remove heavy WooCommerce dashboard status/setup widgets on standard `wp-admin` index.
+   - `GET /system/optimize`: Inspect database bloat counts (`expired_sessions`, `old_action_scheduler_logs`, `expired_transients`, `orphaned_product_meta`).
+   - `POST /system/optimize`: Safely clean selected bloat categories using native WordPress/WooCommerce functions and `$wpdb` prepared queries, returning cleaned row counts.
+
+8. **Live Store & Checkout Health Check (`GET /system/health`):**
+   - Run automated diagnostics returning pass/warn/fail items for: Cart page configured & published, Checkout page configured & published, My Account page configured, SSL/HTTPS active (`is_ssl()`), WP-Cron enabled (`!DISABLE_WP_CRON`), HPOS compatibility status, at least 1 active payment gateway, at least 1 active shipping method, and PHP version / WP Memory Limit check.
+
+---
+
+### Output Instructions
+1. List all new and modified PHP files in the plugin directory tree.
+2. Write the **complete, production-ready, untruncated PHP code** for every new class and updated controller/settings file.
+3. At the end, output the **V2.0 Delta API Contract** covering ONLY the new/updated config keys and REST endpoints so we can pass it straight to Hydrogen.

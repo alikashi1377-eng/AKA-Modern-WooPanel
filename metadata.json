@@ -1,0 +1,6 @@
+{
+  "name": "AKA Modern WooPanel — WordPress Plugin Studio & API Sandbox",
+  "description": "Production-ready HPOS-compatible WooCommerce management plugin backend (PHP 8.1+, PSR-4, REST API aka-panel/v1) with live interactive API playground and 1-click installable ZIP export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
